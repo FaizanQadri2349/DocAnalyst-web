@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DocAnalyst - AI Document Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-5xl font-bold text-gray-800 mb-2">
+                <i class="fas fa-file-pdf text-blue-600"></i> DocAnalyst
+            </h1>
+            <p class="text-gray-600 text-lg">AI-Powered Document Analysis with RAG</p>
+            <div class="mt-4 flex justify-center gap-4 text-sm">
+                <div class="bg-white px-4 py-2 rounded-full shadow">
+                    <i class="fas fa-database text-green-500"></i>
+                    <span id="totalChunks" class="font-semibold">0</span> chunks stored
+                </div>
+                <div class="bg-white px-4 py-2 rounded-full shadow">
+                    <i class="fas fa-check-circle text-blue-500"></i>
+                    <span id="qdrantStatus">Checking...</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid md:grid-cols-2 gap-8">
+            <!-- Left Column: Upload -->
+            <div class="bg-white rounded-xl shadow-lg p-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                    <i class="fas fa-cloud-upload-alt text-blue-600 mr-3"></i>
+                    Upload Documents
+                </h2>
+
+                <!-- Drag & Drop Area -->
+                <div id="dropZone" class="border-3 border-dashed border-blue-300 rounded-lg p-12 text-center bg-blue-50 hover:bg-blue-100 transition cursor-pointer mb-6">
+                    <i class="fas fa-file-upload text-6xl text-blue-400 mb-4"></i>
+                    <p class="text-lg text-gray-700 mb-2">Drag & Drop PDF Here</p>
+                    <p class="text-sm text-gray-500">or click to browse</p>
+                    <input type="file" id="fileInput" accept=".pdf" class="hidden">
+                </div>
+
+                <!-- Upload Progress -->
+                <div id="uploadProgress" class="hidden mb-6">
+                    <div class="bg-gray-200 rounded-full h-4 overflow-hidden">
+                        <div id="progressBar" class="bg-blue-600 h-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <p id="progressText" class="text-sm text-gray-600 mt-2 text-center"></p>
+                </div>
+
+                <!-- Uploaded Files -->
+                <div id="uploadedFiles" class="mt-6">
+                    <h3 class="font-semibold text-gray-700 mb-3">Recent Uploads:</h3>
+                    <div id="filesList" class="space-y-2">
+                        <p class="text-gray-400 text-sm italic">No files uploaded yet</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Ask Questions -->
+            <div class="bg-white rounded-xl shadow-lg p-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                    <i class="fas fa-search text-green-600 mr-3"></i>
+                    Ask Questions
+                </h2>
+
+                <!-- Search Input -->
+                <div class="mb-6">
+                    <div class="relative">
+                        <input
+                            type="text"
+                            id="questionInput"
+                            placeholder="What do you want to know about your documents?"
+                            class="w-full p-4 pr-12 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none text-lg"
+                        >
+                        <button
+                            onclick="askQuestion()"
+                            class="absolute right-2 top-2 bg-blue-600 text-white p-3 rounded-lg hover:bg-blue-700 transition"
+                        >
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        <button onclick="setQuestion('What is this document about?')" class="text-xs bg-gray-100 px-3 py-1 rounded-full hover:bg-gray-200">
+                            What is this about?
+                        </button>
+                        <button onclick="setQuestion('Summarize the key points')" class="text-xs bg-gray-100 px-3 py-1 rounded-full hover:bg-gray-200">
+                            Summarize
+                        </button>
+                        <button onclick="setQuestion('What are the main topics?')" class="text-xs bg-gray-100 px-3 py-1 rounded-full hover:bg-gray-200">
+                            Main topics
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Loading -->
+                <div id="loading" class="hidden text-center py-8">
+                    <i class="fas fa-spinner fa-spin text-4xl text-blue-600 mb-4"></i>
+                    <p class="text-gray-600">Searching through your documents...</p>
+                </div>
+
+                <!-- Answer Section -->
+                <div id="answerSection" class="hidden">
+                    <!-- Answer -->
+                    <div class="mb-6">
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="font-semibold text-gray-800 flex items-center">
+                                <i class="fas fa-lightbulb text-yellow-500 mr-2"></i>
+                                Answer
+                            </h3>
+                            <button onclick="copyAnswer()" class="text-sm text-blue-600 hover:text-blue-700">
+                                <i class="fas fa-copy"></i> Copy
+                            </button>
+                        </div>
+                        <div id="answerText" class="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg text-gray-800 leading-relaxed"></div>
+                    </div>
+
+                    <!-- Sources -->
+                    <div>
+                        <h3 class="font-semibold text-gray-800 mb-3 flex items-center">
+                            <i class="fas fa-book text-purple-500 mr-2"></i>
+                            Sources (<span id="sourceCount">0</span>)
+                        </h3>
+                        <div id="sources" class="space-y-3"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed bottom-8 right-8 bg-gray-800 text-white px-6 py-4 rounded-lg shadow-xl">
+        <div class="flex items-center">
+            <i id="toastIcon" class="fas fa-check-circle mr-3 text-xl"></i>
+            <span id="toastMessage"></span>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
